@@ -19,3 +19,8 @@ podman pull ghcr.io/jellyfin/jellyfin:12.4
 python3 tests/test_quicksync.py ghcr.io/jellyfin/jellyfin:12.4 --stock
 python3 tests/test_quicksync.py ghcr.io/jellyfin/jellyfin:12.4
 ```
+
+## Upstream reports
+
+- [Tablo2Plex issue #36](https://github.com/hearhellacopters/tablo2plex/issues/36) describes the track change at ad boundaries. [Pull request #37](https://github.com/hearhellacopters/tablo2plex/pull/37) proposes an opt-in reader. The proposed integration keeps the upstream tuner admission check.
+- [Jellyfin FFmpeg issue #827](https://github.com/jellyfin/jellyfin-ffmpeg/issues/827) isolates the H.264 encoder error with synthetic input. It remains possible that the server should handle this in its filter selection.
