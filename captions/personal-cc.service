@@ -1,0 +1,19 @@
+[Unit]
+Description=Personal Jellyfin Live TV caption renderer
+[Service]
+EnvironmentFile=%h/.config/personal-cc.env
+WorkingDirectory=%h/Tablo-Jellyfin-Enhanced/captions
+ExecStart=/usr/bin/python3 -Bu automatic.py
+RuntimeDirectory=personal-cc
+RuntimeDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+Restart=on-failure
+RestartSec=4
+MemoryMax=3G
+TasksMax=400
+Delegate=memory
+DelegateSubgroup=caption-manager
+OOMPolicy=continue
+[Install]
+WantedBy=default.target

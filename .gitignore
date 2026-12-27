@@ -1,0 +1,17 @@
+.env*
+*.bin
+*.log
+*.ts
+*.m3u8
+*.xml
+*.db*
+*.key
+*.pem
+*.before
+__pycache__/
+.venv/
+node_modules/
+profile
+output/
+build/
+*.local

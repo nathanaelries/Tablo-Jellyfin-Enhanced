@@ -1,0 +1,26 @@
+# Include in an existing TLS server block. Keep the normal Jellyfin catch-all.
+# This example assumes nginx is the TLS endpoint on the Jellyfin host.
+location ~* ^/Items/[0-9a-f-]+/PlaybackInfo/?$ {
+    access_log off;
+    error_page 418 502 = @cc_original;
+    if ($request_method != POST) { return 418; }
+    proxy_intercept_errors on;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header Forwarded "";
+    proxy_pass http://127.0.0.1:18478;
+}
+location @cc_original {
+    access_log off;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header Forwarded "";
+    proxy_pass http://127.0.0.1:8096;
+}
+location ^~ /Items/cc-live/ {
+    access_log off;
+    proxy_buffering off;
+    proxy_pass http://127.0.0.1:18478;
+}

@@ -1,0 +1,29 @@
+#!/bin/bash
+# Keep Jellyfin's native arguments everywhere except its live Quick Sync path.
+real=/usr/lib/jellyfin-ffmpeg/ffmpeg
+args=("$@")
+input= codec= filter= device= format=
+for ((i=0; i+1<${#args[@]}; i++)); do
+    case ${args[i]} in
+        -i) [[ -z $input ]] || exec "$real" "$@"; input=${args[i+1]} ;;
+        -codec:v:0) codec=${args[i+1]} ;;
+        -filter_hw_device) device=${args[i+1]} ;;
+        -vf) filter=${args[i+1]} ;;
+        -f) format=${args[i+1]} ;;
+    esac
+done
+if [[ ! $input =~ /LiveTv/LiveStreamFiles/[a-fA-F0-9]{32}/stream\.ts([?].*)?$ ||
+      ! $codec =~ ^(h264|hevc)_qsv$ || $device != qs || $format != hls ||
+      $filter != 'setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709,scale_vaapi=format=nv12:extra_hw_frames=24,hwmap=derive_device=qsv,format=qsv' ]]; then
+    exec "$real" "$@"
+fi
+out=()
+while (($#)); do
+    case $1 in
+        -hwaccel|-hwaccel_output_format) shift 2 ;;
+        -i) out+=(-threads 3 -reinit_filter:v 0 -i "$2"); shift 2 ;;
+        -vf) out+=(-vf 'fps=30000/1001,scale=1920:1080:flags=fast_bilinear:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709,format=nv12,hwupload=extra_hw_frames=32'); shift 2 ;;
+        *) out+=("$1"); shift ;;
+    esac
+done
+exec "$real" "${out[@]}"
