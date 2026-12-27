@@ -7,8 +7,9 @@ import subprocess as sp
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "captions"))
 from test_transitions import clip
 
-if len(sys.argv) != 2:
-    raise SystemExit("Pass a local Jellyfin image name or ID")
+stock = sys.argv[2:] == ["--stock"]
+if len(sys.argv) != 2 and not stock:
+    raise SystemExit("Pass a local Jellyfin image name or ID followed optionally by --stock")
 image = sys.argv[1]
 tmp = tempfile.TemporaryDirectory()
 mount = Path(tmp.name) / "bin"
@@ -79,6 +80,9 @@ for codec in ["h264_qsv", "hevc_qsv"]:
         "/tmp/test.m3u8",
     ]
     script = 'mkdir -p "$(dirname "$0")"; cat > "$0"; /live/ffmpeg "$@"; cat /tmp/test*.ts | /live/ffprobe -v quiet -select_streams v -count_packets -show_entries stream=nb_read_packets -of csv=p=0 -'
+    if stock:
+        script = script.replace("/live/", "/usr/lib/jellyfin-ffmpeg/")
+    print(codec, "stock" if stock else "wrapper", flush=True)
     output = sp.check_output(cmd + ["-ec", script, path] + args, input=data, timeout=60)
     count = int(output.splitlines()[0])
     assert 296 <= count <= 304, (codec, count)

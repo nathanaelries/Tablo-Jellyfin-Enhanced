@@ -44,6 +44,6 @@ The caption renderer uses a separate playback path. It does not turn captions on
 
 ## Project status
 
-The fixes were developed with a fourth-generation Tablo, Linux, Jellyfin and Moonfin on Roku. ION Mystery was the main test case. Five channels returned audio and video in the wider bridge test. The full lineup was not individually tested. The Quick Sync change passed isolated reproduction tests. See [validation notes](docs/diagnosis.md) for what remains to verify.
+The fixes were developed with a fourth-generation Tablo, Linux, Jellyfin and Moonfin on Roku. ION Mystery was the main test case. Five channels returned audio and video in the wider bridge test. The full lineup was not individually tested. One regular Roku session crossed two live ad breaks without a measured stall or encoder restart. [Read the field results and remaining audio timing concerns](docs/live-validation.md).
 
 This project does not supply TV channels, account credentials, recordings or guide data. Use your own authorized tuner. It is independent of Tablo, Jellyfin, Moonfin, Roku and Intel. See [upstream attribution and licensing](NOTICE.md) and [how to report a problem](docs/diagnosis.md#reporting-a-problem).

@@ -23,7 +23,9 @@ These observations come from one installation and are not universal performance 
 - **Recovery.** Two forced worker failures in isolated tests recovered on the same playlist before and after playlist rollover. A separate test confirmed that a memory failure in one worker group left another group running.
 - **Source limitations.** Approximately five seconds of silence and black video appeared in both the inbound and delivered video during one commercial. The content was already blank at the server.
 - **Wider deployment.** The original lineup contained 93 internet channels. Welcome Home, At the Movies, AccuWeather, Science Is Amazing and ION Mystery returned audio and video in representative testing. One initial tune required a retry. This does not establish compatibility with every station.
-- **Regular Quick Sync.** The original command stopped after 53 frames in one synthetic run. Both revised encoders completed the transition test. An isolated replay of the affected client's source crossed 15 size changes and produced 3,309 frames. At publication the production-wide restarts were queued for idle time. A commercial break with both playback paths updated had not yet been verified.
+- **Regular Quick Sync.** The original command stopped after 53 frames in one synthetic run. Both revised encoders completed the transition test. An isolated replay of the affected client's source crossed 15 size changes and produced 3,309 frames.
+
+[Live results from two commercial breaks](live-validation.md) include playback progress and residual audio timing issues.
 
 ## Test map
 
