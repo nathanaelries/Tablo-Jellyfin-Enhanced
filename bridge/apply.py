@@ -1,3 +1,4 @@
+from recovery import integrate
 from pathlib import Path
 
 s = Path("src/Device.js").read_text()
@@ -42,7 +43,7 @@ s = s.replace(
     1,
 )
 assert "signal: AbortSignal.timeout" in s
-Path("src/Device.js").write_text(s)
+Path("src/Device.js").write_text(integrate(s))
 
 server = Path("src/Transmissions.js")
 text = server.read_text()

@@ -6,6 +6,7 @@ We found failures at **three different layers**. A shared tuner could lose its p
 
 | Symptom | Start here | Scope |
 | --- | --- | --- |
+| Guide loads but tuning fails after a router or tuner restart | [Automatic address recovery](docs/recovery.md) | All viewers using this bridge |
 | Commercial repeats, long pause when the show returns, or two channels open the same feed | [Tablo2Plex bridge](docs/bridge.md) | All users of the configured tuner |
 | One player drops out and the log shows Intel QSV error −15 or FFmpeg exit 234 | [Quick Sync wrapper](docs/quicksync.md) | Matching live HLS transcodes, across profiles |
 | Live captions vanish on a Roku even with captions enabled | [Personal caption service](docs/captions.md) | One authenticated Jellyfin profile through the configured proxy |
