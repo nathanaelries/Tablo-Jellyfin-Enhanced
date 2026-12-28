@@ -1,5 +1,7 @@
 # Intel hardware scaling through live TV ad breaks
 
+**AI disclosure** — OpenAI Codex wrote substantial portions of the Quick Sync wrapper, recovery code, tests and documentation. The results come from hardware tests and live playback observations.
+
 December 28, 2026 · Jellyfin 12.3.0 on Linux · FFmpeg 8.1.3-Jellyfin · Intel UHD 730 with iHD
 
 A lower-resolution commercial could stop a Quick Sync transcode while the tuner continued to stream. Following [nyanmisaka’s suggestion in Jellyfin FFmpeg #827](https://github.com/jellyfin/jellyfin-ffmpeg/issues/827#issuecomment-8158224840), we set both output dimensions on the VAAPI scaler. This kept hardware decoding, scaling and encoding active. This repository implements a local workaround. The tests below establish no upstream release status.
