@@ -15,3 +15,6 @@ profile
 output/
 build/
 *.local
+/quicksync/bin/live-recover
+/quicksync/bin/force-compat
+/quicksync/bin/disable-retry

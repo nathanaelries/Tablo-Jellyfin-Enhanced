@@ -7,13 +7,15 @@ import subprocess as sp
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "captions"))
 from test_transitions import clip
 
-stock = sys.argv[2:] == ["--stock"]
-if len(sys.argv) != 2 and not stock:
-    raise SystemExit("Pass a local Jellyfin image name or ID followed optionally by --stock")
+mode = sys.argv[2] if len(sys.argv) == 3 else "wrapper"
+if len(sys.argv) not in (2, 3) or mode not in ("wrapper", "--stock", "--scale-only", "--compat"):
+    raise SystemExit("Pass a Jellyfin image and optionally --stock, --scale-only or --compat")
 image = sys.argv[1]
 tmp = tempfile.TemporaryDirectory()
 mount = Path(tmp.name) / "bin"
 shutil.copytree("quicksync/bin", mount, symlinks=True)
+if mode == "--compat":
+    (mount / "force-compat").touch()
 cmd = [
     "podman",
     "run",
@@ -80,10 +82,22 @@ for codec in ["h264_qsv", "hevc_qsv"]:
         "/tmp/test.m3u8",
     ]
     script = 'mkdir -p "$(dirname "$0")"; cat > "$0"; /live/ffmpeg "$@"; cat /tmp/test*.ts | /live/ffprobe -v quiet -select_streams v -count_packets -show_entries stream=nb_read_packets -of csv=p=0 -'
-    if stock:
+    if mode == "--scale-only":
+        idx = args.index("-vf") + 1
+        args[idx] = args[idx].replace("scale_vaapi=", "scale_vaapi=w=1920:h=1080:")
+    if mode in ("--stock", "--scale-only"):
         script = script.replace("/live/", "/usr/lib/jellyfin-ffmpeg/")
-    print(codec, "stock" if stock else "wrapper", flush=True)
-    output = sp.check_output(cmd + ["-ec", script, path] + args, input=data, timeout=60)
+    print(codec, mode, flush=True)
+    result = sp.run(cmd + ["-ec", script, path] + args, input=data, capture_output=True, timeout=60)
+    if mode == "--stock" and result.returncode == 234 and b"invalid video parameters (-15)" in result.stderr:
+        print(codec, "reproduced QSV -15, exit 234")
+        continue
+    if result.returncode:
+        print(result.stderr.decode(errors="replace"), file=sys.stderr)
+        result.check_returncode()
+    if mode == "--stock":
+        print(codec, "stock failure did not reproduce")
+    output = result.stdout
     count = int(output.splitlines()[0])
     assert 296 <= count <= 304, (codec, count)
     print(codec, count, "video packets across four size changes")

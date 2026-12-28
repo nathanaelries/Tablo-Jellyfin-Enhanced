@@ -2,9 +2,25 @@
 
 If the tuner continues serving multiple viewers and one Roku stops, look at that session's FFmpeg transcode log. We saw `h264_qsv` reject changed input parameters with error −15 and FFmpeg exit 234. A client may keep playing buffered video for several seconds after that failure.
 
-The [wrapper](../quicksync/bin/ffmpeg) only intercepts the recognized Jellyfin live MPEG-TS input, standard VAAPI-to-QSV filter chain and HLS output using H.264 or HEVC Quick Sync. It decodes and scales on the CPU, keeps the video filter clock running across input changes, pads to 1920×1080 at 30000/1001 fps, and uploads NV12 frames for Intel encoding. Existing audio options stay in place.
+The [wrapper](../quicksync/bin/ffmpeg) only intercepts the recognized Jellyfin live MPEG-TS input, standard VAAPI-to-QSV filter chain and HLS output using H.264 or HEVC Quick Sync. It keeps VAAPI decoding, scaling and padding on the GPU, then maps NV12 surfaces to Quick Sync for encoding. Audio options stay unchanged. [Test results and limits](hardware-scaling.md) cover both codecs and one live Roku session.
 
-This costs CPU time and can upscale small pictures or reduce high frame rates. It targets the tested North American live TV setup. Review the frame rate, hardware, codec level and client limits before using it elsewhere. It does not change direct play, custom scaling filters, the personal caption service, or ordinary file playback.
+The fixed 1920×1080 canvas at 30000/1001 fps can upscale small inputs or reduce higher frame rates. Check client limits, codec level and source cadence before deployment. Direct play, custom scaling filters, personal captions and ordinary files bypass this path.
+
+## Automatic recovery
+
+The optional [Linux supervisor](../quicksync/supervise.c) watches new HTTP live transcodes with a fresh MPEG-TS event playlist under `/transcodes`, a 32-character lowercase hex name, matching numbered segments starting at zero, unlimited list size and no custom HLS flags. It keeps the playlist open during hardware encoding. On a recognized video failure and nonzero encoder exit, it reopens the live input once and appends compatibility output with a discontinuity. Playback may pause or skip ahead. A dead tuner or unavailable Intel encoder can still end the stream.
+
+The [compatibility wrapper](../quicksync/bin/ffmpeg-compat) uses CPU decoding and scaling and still needs Quick Sync encoding. Even without the supervisor, new matching launches check `/config/log/FFmpeg.Transcode*.log` for a marked failure or retry for that codec in logs modified within 30 minutes. This affects all profiles using that codec. Hardware is tried again when those logs age out.
+
+Create `quicksync/bin/force-compat` to force compatibility or `quicksync/bin/disable-retry` to disable only in-session retry. Delete the corresponding empty file to undo it. Changes apply to new launches.
+
+## Optional build for in-session recovery
+
+Build from the repository root on Linux with an architecture and C library compatible with your Jellyfin container. Check that the container can execute the binary before enabling it.
+
+```sh
+cc -O2 -Wall -Wextra -Werror -o quicksync/bin/live-recover quicksync/supervise.c
+```
 
 ## Install in a Jellyfin container
 
@@ -26,7 +42,12 @@ Run from the repository root. Use a local, compatible Jellyfin image on a machin
 
 ```sh
 python3 -B tests/test_scope.py
-python3 -B tests/test_quicksync.py "$(podman inspect jellyfin --format '{{.ImageName}}')"
+image=$(podman inspect jellyfin --format '{{.Image}}')
+python3 -B tests/test_quicksync.py "$image" --stock
+python3 -B tests/test_quicksync.py "$image" --scale-only
+python3 -B tests/test_quicksync.py "$image"
+python3 -B tests/test_quicksync.py "$image" --compat
+python3 -B tests/test_recovery.py "$image"
 ```
 
-The first test checks the argument rewrite and exclusions. The second sends five synthetic clips through a disposable Jellyfin container and counts the video packets. Rerun after upgrades. Changes to Jellyfin's arguments may cause the wrapper to pass a future live command through unchanged.
+The stock control reports whether error −15 reproduces. The next three runs count output packets across four size changes. The last test needs the compiled helper, host FFprobe and Perl inside the container. It serves generated clips over container loopback with external networking disabled. It checks retry, playlist continuity, decoded frames, stop handling and source failure. Rerun after upgrades because changes to Jellyfin’s arguments may cause the wrapper to pass commands through unchanged.

@@ -2,28 +2,69 @@
 # Keep Jellyfin's native arguments everywhere except its live Quick Sync path.
 real=/usr/lib/jellyfin-ffmpeg/ffmpeg
 args=("$@")
-input= codec= filter= device= format=
+input= codec= filter= device= format= decoder= surface=
 for ((i=0; i+1<${#args[@]}; i++)); do
     case ${args[i]} in
         -i) [[ -z $input ]] || exec "$real" "$@"; input=${args[i+1]} ;;
         -codec:v:0) codec=${args[i+1]} ;;
+        -hwaccel) decoder=${args[i+1]} ;;
+        -hwaccel_output_format) surface=${args[i+1]} ;;
         -filter_hw_device) device=${args[i+1]} ;;
         -vf) filter=${args[i+1]} ;;
         -f) format=${args[i+1]} ;;
     esac
 done
 if [[ ! $input =~ /LiveTv/LiveStreamFiles/[a-fA-F0-9]{32}/stream\.ts([?].*)?$ ||
-      ! $codec =~ ^(h264|hevc)_qsv$ || $device != qs || $format != hls ||
+      ! $codec =~ ^(h264|hevc)_qsv$ || $device != qs || $decoder != vaapi || $surface != vaapi || $format != hls ||
       $filter != 'setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709,scale_vaapi=format=nv12:extra_hw_frames=24,hwmap=derive_device=qsv,format=qsv' ]]; then
     exec "$real" "$@"
 fi
-out=()
-while (($#)); do
-    case $1 in
-        -hwaccel|-hwaccel_output_format) shift 2 ;;
-        -i) out+=(-threads 3 -reinit_filter:v 0 -i "$2"); shift 2 ;;
-        -vf) out+=(-vf 'fps=30000/1001,scale=1920:1080:flags=fast_bilinear:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709,format=nv12,hwupload=extra_hw_frames=32'); shift 2 ;;
-        *) out+=("$1"); shift ;;
+# Remember a retry even when it restores playback successfully.
+# Match only a marked hardware run of this codec that ended in a video failure.
+recent_failure() {
+    local file result
+    while IFS= read -r -d '' file; do
+        head -c 65536 "$file" | grep -Fxq "Live scaling v1: hardware $codec" || continue
+        if grep -Fxq "Live scaling v2: retry $codec" "$file"; then return 0; fi
+        result=$(tail -c 32768 "$file")
+        [[ $result == *'Conversion failed!'* ]] || continue
+        if grep -Eiq 'Error during encoding: invalid video parameters|Error (initializing|reinitializing) filters|Failed to (configure|initiali[sz]e).*([Vv][Aa][Aa][Pp][Ii]|[Qq][Ss][Vv])|Failed to inject frame into filter network|Error submitting video frame to the encoder|Error while opening encoder.*[Qq][Ss][Vv]|Error creating a VPP|Device failed' <<< "$result"; then
+            return 0
+        fi
+    done < <(find /config/log -maxdepth 1 -type f -name 'FFmpeg.Transcode*.log' -mmin -30 -print0 2>/dev/null)
+    return 1
+}
+if [[ -e /live/force-compat ]] || recent_failure; then
+    echo "Live scaling v1: compatibility $codec" >&2
+    exec /live/ffmpeg-compat "$@"
+fi
+echo "Live scaling v1: hardware $codec" >&2
+for ((i=0; i+1<${#args[@]}; i++)); do
+    if [[ ${args[i]} == -vf ]]; then
+        args=("${args[@]:0:i}" -r:v:0 30000/1001 "${args[@]:i}")
+        ((i+=2))
+        args[i+1]='setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709,scale_vaapi=w=1920:h=1080:force_original_aspect_ratio=decrease:force_divisible_by=2:reset_sar=1:format=nv12:extra_hw_frames=24,pad_vaapi=w=1920:h=1080:x=(ow-iw)/2:y=(oh-ih)/2:extra_hw_frames=24,hwmap=derive_device=qsv,format=qsv'
+        break
+    fi
+done
+# Only supervise Jellyfin's fresh, numbered live MPEG-TS event playlists.
+eligible=yes
+kind= extension= number= list= pattern=
+for ((i=0; i+1<${#args[@]}; i++)); do
+    case ${args[i]} in
+        -hls_flags|-hls_start_number_source) eligible=no ;;
+        -hls_playlist_type) kind=${args[i+1]} ;;
+        -hls_segment_type) extension=${args[i+1]} ;;
+        -start_number) number=${args[i+1]} ;;
+        -hls_list_size) list=${args[i+1]} ;;
+        -hls_segment_filename) pattern=${args[i+1]} ;;
     esac
 done
-exec "$real" "${out[@]}"
+output=${args[-1]}
+if [[ $eligible == yes && $kind == event && $extension == mpegts && $number == 0 && $list == 0 &&
+      $input == http://* && $output =~ ^/transcodes/[a-f0-9]{32}\.m3u8$ &&
+      $pattern == "${output%.m3u8}%d.ts" && ! -e $output &&
+      -x /live/live-recover && ! -e /live/disable-retry ]]; then
+    exec /live/live-recover "$real" "${#args[@]}" "${args[@]}" "$@"
+fi
+exec "$real" "${args[@]}"

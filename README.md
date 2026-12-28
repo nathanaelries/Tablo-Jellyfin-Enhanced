@@ -2,6 +2,8 @@
 
 An independent set of fixes for watching fourth-generation Tablo channels in Jellyfin. The original symptom was simple. A show played normally on a Roku, then a commercial started and the picture repeated, froze, or never came back.
 
+**December 28 update** · [Hardware scaling results and automatic recovery tests](docs/hardware-scaling.md) · [Install or roll back](docs/quicksync.md)
+
 We found failures at **three different layers**. A shared tuner could lose its place, a station could change its stream identifiers, or one viewer's Intel encoder could stop while another viewer kept watching. The components here can be installed separately.
 
 | Symptom | Start here | Scope |
